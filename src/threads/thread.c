@@ -221,6 +221,20 @@ void thread_block(void) {
   schedule();
 }
 
+void change_prio(void) {
+  enum intr_level old_level = intr_disable();
+
+  if (!list_empty(&ready_list)) {
+    struct thread *first =
+        list_entry(list_front(&ready_list), struct thread, elem);
+
+    if (first->priority > thread_current()->priority)
+      thread_yield();
+  }
+
+  intr_set_level(old_level);
+}
+
 bool more_prio(const struct list_elem *a, const struct list_elem *b,
                void *aux UNUSED) {
   return list_entry(a, struct thread, elem)->priority >
@@ -321,6 +335,7 @@ void thread_foreach(thread_action_func *func, void *aux) {
 /* Sets the current thread's priority to NEW_PRIORITY. */
 void thread_set_priority(int new_priority) {
   thread_current()->priority = new_priority;
+  change_prio();
 }
 
 /* Returns the current thread's priority. */
