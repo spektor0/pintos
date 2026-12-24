@@ -48,6 +48,21 @@ void sema_init(struct semaphore *sema, unsigned value) {
   list_init(&sema->waiters);
 }
 
+static void give_prio(struct thread *t) {
+  ASSERT(intr_get_level() == INTR_OFF);
+
+  while (t->waiting_lock != NULL) {
+    struct thread *holder = t->waiting_lock->holder;
+
+    if (holder == NULL || holder->priority >= t->priority)
+      break;
+
+    update_prio(holder, t->priority);
+
+    t = holder;
+  }
+}
+
 /* Down or "P" operation on a semaphore.  Waits for SEMA's value
    to become positive and then atomically decrements it.
 
@@ -63,7 +78,10 @@ void sema_down(struct semaphore *sema) {
 
   old_level = intr_disable();
   while (sema->value == 0) {
-    list_push_back(&sema->waiters, &thread_current()->elem);
+    struct thread *cur = thread_current();
+    if (cur->waiting_lock != NULL && sema == &cur->waiting_lock->semaphore)
+      give_prio(cur);
+    list_push_back(&sema->waiters, &cur->elem);
     thread_block();
   }
   sema->value--;
@@ -180,11 +198,7 @@ void lock_acquire(struct lock *lock) {
   enum intr_level old_level = intr_disable();
   struct thread *cur = thread_current();
   cur->waiting_lock = lock;
-  if (lock->holder != NULL && cur->priority > lock->holder->priority) {
-    update_prio(lock->holder, cur->priority);
-  }
   sema_down(&lock->semaphore);
-
   cur->waiting_lock = NULL;
   lock->holder = cur;
   list_push_back(&cur->locks, &lock->elem);
@@ -221,8 +235,17 @@ void lock_release(struct lock *lock) {
   ASSERT(lock != NULL);
   ASSERT(lock_held_by_current_thread(lock));
 
+  enum intr_level old_level = intr_disable();
+
+  list_remove(&lock->elem);
+
   lock->holder = NULL;
+
+  max_prio();
+
   sema_up(&lock->semaphore);
+
+  intr_set_level(old_level);
 }
 
 /* Returns true if the current thread holds LOCK, false

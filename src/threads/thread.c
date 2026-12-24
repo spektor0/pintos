@@ -240,6 +240,32 @@ void change_prio(void) {
   intr_set_level(old_level);
 }
 
+void max_prio(void) {
+  ASSERT(intr_get_level() == INTR_OFF);
+
+  struct thread *cur = thread_current();
+  int priority = cur->base_priority;
+
+  struct list_elem *e;
+
+  for (e = list_begin(&cur->locks); e != list_end(&cur->locks);
+       e = list_next(e)) {
+    struct lock *lock = list_entry(e, struct lock, elem);
+
+    if (!list_empty(&lock->semaphore.waiters)) {
+      struct list_elem *best =
+          list_min(&lock->semaphore.waiters, more_prio, NULL);
+
+      struct thread *t = list_entry(best, struct thread, elem);
+
+      if (t->priority > priority)
+        priority = t->priority;
+    }
+  }
+
+  cur->priority = priority;
+}
+
 void update_prio(struct thread *t, int priority) {
   ASSERT(intr_get_level() == INTR_OFF);
 
@@ -353,9 +379,11 @@ void thread_foreach(thread_action_func *func, void *aux) {
 
 /* Sets the current thread's priority to NEW_PRIORITY. */
 void thread_set_priority(int new_priority) {
-  thread_current()->priority = new_priority;
+  enum intr_level old_level = intr_disable();
   thread_current()->base_priority = new_priority;
+  max_prio();
   change_prio();
+  intr_set_level(old_level);
 }
 
 /* Returns the current thread's priority. */

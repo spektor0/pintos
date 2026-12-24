@@ -121,6 +121,7 @@ tid_t thread_create(const char *name, int priority, thread_func *, void *);
 bool more_prio(const struct list_elem *, const struct list_elem *, void *aux);
 void change_prio(void);
 void update_prio(struct thread *t, int priority);
+void max_prio(void);
 void thread_block(void);
 void thread_unblock(struct thread *);
 
