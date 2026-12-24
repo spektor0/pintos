@@ -277,8 +277,8 @@ void cond_wait(struct condition *cond, struct lock *lock) {
 bool cond_more_prio(const struct list_elem *a, const struct list_elem *b,
                     void *aux UNUSED) {
 
-  return &list_entry(a, struct semaphore_elem, elem)->thread->priority >
-         &list_entry(b, struct semaphore_elem, elem)->thread->priority;
+  return list_entry(a, struct semaphore_elem, elem)->thread->priority >
+         list_entry(b, struct semaphore_elem, elem)->thread->priority;
 }
 /* If any threads are waiting on COND (protected by LOCK), then
    this function signals one of them to wake up from its wait.
