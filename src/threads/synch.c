@@ -202,10 +202,12 @@ bool lock_try_acquire(struct lock *lock) {
 
   ASSERT(lock != NULL);
   ASSERT(!lock_held_by_current_thread(lock));
-
+  enum intr_level old_level = intr_disable();
   success = sema_try_down(&lock->semaphore);
   if (success)
     lock->holder = thread_current();
+  list_push_back(&lock->holder->locks, &lock->elem);
+  intr_set_level(old_level);
   return success;
 }
 
