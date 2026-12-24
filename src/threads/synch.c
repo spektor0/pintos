@@ -177,9 +177,18 @@ void lock_acquire(struct lock *lock) {
   ASSERT(lock != NULL);
   ASSERT(!intr_context());
   ASSERT(!lock_held_by_current_thread(lock));
-
+  enum intr_level old_level = intr_disable();
+  struct thread *cur = thread_current();
+  cur->waiting_lock = lock;
+  if (lock->holder != NULL && cur->priority > lock->holder->priority) {
+    update_prio(lock->holder, cur->priority);
+  }
   sema_down(&lock->semaphore);
-  lock->holder = thread_current();
+
+  cur->waiting_lock = NULL;
+  lock->holder = cur;
+
+  intr_set_level(old_level);
 }
 
 /* Tries to acquires LOCK and returns true if successful or false

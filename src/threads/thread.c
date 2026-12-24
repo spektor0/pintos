@@ -240,6 +240,20 @@ void change_prio(void) {
   intr_set_level(old_level);
 }
 
+void update_prio(struct thread *t, int priority) {
+  ASSERT(intr_get_level() == INTR_OFF);
+
+  if (t->priority == priority)
+    return;
+
+  t->priority = priority;
+
+  if (t->status == THREAD_READY) {
+    list_remove(&t->elem);
+    list_insert_ordered(&ready_list, &t->elem, more_prio, NULL);
+  }
+}
+
 bool more_prio(const struct list_elem *a, const struct list_elem *b,
                void *aux UNUSED) {
   return list_entry(a, struct thread, elem)->priority >
@@ -340,6 +354,7 @@ void thread_foreach(thread_action_func *func, void *aux) {
 /* Sets the current thread's priority to NEW_PRIORITY. */
 void thread_set_priority(int new_priority) {
   thread_current()->priority = new_priority;
+  thread_current()->base_priority = new_priority;
   change_prio();
 }
 
@@ -440,6 +455,9 @@ static void init_thread(struct thread *t, const char *name, int priority) {
   strlcpy(t->name, name, sizeof t->name);
   t->stack = (uint8_t *)t + PGSIZE;
   t->priority = priority;
+  t->base_priority = priority;
+  t->waiting_lock = NULL;
+  list_init(&t->locks);
   t->magic = THREAD_MAGIC;
   list_push_back(&all_list, &t->allelem);
 }
