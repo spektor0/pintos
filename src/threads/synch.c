@@ -187,7 +187,7 @@ void lock_acquire(struct lock *lock) {
 
   cur->waiting_lock = NULL;
   lock->holder = cur;
-
+  list_push_back(&cur->locks, &lock->elem);
   intr_set_level(old_level);
 }
 
