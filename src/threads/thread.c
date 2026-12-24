@@ -228,8 +228,13 @@ void change_prio(void) {
     struct thread *first =
         list_entry(list_front(&ready_list), struct thread, elem);
 
-    if (first->priority > thread_current()->priority)
-      thread_yield();
+    if (first->priority > thread_current()->priority) {
+
+      if (intr_context())
+        intr_yield_on_return();
+      else
+        thread_yield();
+    }
   }
 
   intr_set_level(old_level);
